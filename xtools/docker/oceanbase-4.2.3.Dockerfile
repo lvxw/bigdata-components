@@ -11,11 +11,24 @@ RUN echo "fs.aio-max-nr=1048576" >> /etc/sysctl.conf && \
 
 # base image is Anolis OS 8 -> use el8 packages
 # ob-configserver is deployed by obd of the base image (MINI/NORMAL mode, port 8080)
-RUN ARCH=$(uname -m) && \
+RUN yum install -y procps-ng curl wget && \
+    yum clean all && \
     (id admin >/dev/null 2>&1 || useradd admin) && \
-    yum install -y procps-ng curl \
-        ${OB_MIRROR}/${ARCH}/${OBPROXY_RPM}.el8.${ARCH}.rpm \
-        ${OB_MIRROR}/${ARCH}/${OBLOGPROXY_RPM}.el8.${ARCH}.rpm && \
+    mkdir -p /usr/local/src/ob-rpms
+
+# download obproxy
+RUN ARCH=$(uname -m) && \
+    wget --progress=bar:force:noscroll -P /usr/local/src/ob-rpms/ \
+        ${OB_MIRROR}/${ARCH}/${OBPROXY_RPM}.el8.${ARCH}.rpm
+
+# download oblogproxy
+RUN ARCH=$(uname -m) && \
+    wget --progress=bar:force:noscroll -P /usr/local/src/ob-rpms/ \
+        ${OB_MIRROR}/${ARCH}/${OBLOGPROXY_RPM}.el8.${ARCH}.rpm
+
+# install obproxy + oblogproxy
+RUN yum localinstall -y /usr/local/src/ob-rpms/*.rpm && \
+    rm -rf /usr/local/src/ob-rpms && \
     OBPROXY_BIN=$(rpm -ql obproxy-ce | grep -E '/bin/obproxy$' | head -1) && \
     ln -sfn $(dirname $(dirname ${OBPROXY_BIN})) /home/admin/obproxy && \
     test -x /home/admin/obproxy/bin/obproxy && \
